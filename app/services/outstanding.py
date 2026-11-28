@@ -171,7 +171,9 @@ def grouped_party_outstanding(entries, party_kind, advance_entries=None):
     for group in groups.values():
         advance_amount = advances.get((group["company_id"], group["party_id"]), Decimal("0.00"))
         net_group_with_advances(group, advance_amount)
-        if money(group["balance"]) <= Decimal("0.00") and money(group["open_advance"]) <= Decimal("0.00"):
+        # Outstanding lists contain only parties with an unpaid closing balance.
+        # Unallocated advances remain available in the separate Advances section.
+        if money(group["balance"]) <= Decimal("0.00"):
             continue
         group["documents_label"] = (
             "Advance only"
