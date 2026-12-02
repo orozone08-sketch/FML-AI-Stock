@@ -14,7 +14,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, literal_column
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.company_context import active_company
@@ -1223,7 +1223,8 @@ def purchase_rows():
 
 def report_month_expression(column):
     """Build a portable SQL month key for MySQL production and SQLite tests."""
-    if db.session.bind and db.session.bind.dialect.name == "mysql":
+    bind = db.session.get_bind()
+    if bind is not None and bind.dialect.name == "mysql":
         return func.date_format(column, "%Y-%m")
     return func.strftime("%Y-%m", column)
 
@@ -1231,6 +1232,7 @@ def report_month_expression(column):
 def purchase_monthly_rows():
     headers = ["Month", "Company", "Bills", "Subtotal", "GST", "Grand total", "Paid", "Balance"]
     month = report_month_expression(Purchase.bill_date)
+    month_alias = literal_column("month")
     query = db.session.query(
         month.label("month"),
         Company.code,
@@ -1243,7 +1245,7 @@ def purchase_monthly_rows():
     ).join(Company, Purchase.company_id == Company.id).filter(Purchase.is_void.is_(False))
     query = scope_query_to_active_company(query, Purchase.company_id)
     rows = []
-    for row in query.group_by(month, Company.code).order_by(month.desc(), Company.code):
+    for row in query.group_by(month_alias, Company.code).order_by(month_alias.desc(), Company.code):
         rows.append([
             row[0],
             row[1],
@@ -1327,6 +1329,7 @@ def sales_monthly_rows():
         "Balance",
     ]
     month = report_month_expression(Sale.invoice_date)
+    month_alias = literal_column("month")
     query = db.session.query(
         month.label("month"),
         Company.code,
@@ -1340,7 +1343,7 @@ def sales_monthly_rows():
     ).join(Company, Sale.company_id == Company.id).filter(Sale.is_void.is_(False))
     query = scope_query_to_active_company(query, Sale.company_id)
     rows = []
-    for row in query.group_by(month, Company.code).order_by(month.desc(), Company.code):
+    for row in query.group_by(month_alias, Company.code).order_by(month_alias.desc(), Company.code):
         rows.append([
             row[0],
             row[1],
