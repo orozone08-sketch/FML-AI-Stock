@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Trigger server deployment
+      - name: Deploy on VM and wait for origin health
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
@@ -41,15 +41,3 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$SERVER_USER@$SERVER_HOST"
-
-      - name: Verify public login
-        run: |
-          set -euo pipefail
-          status=$(curl --silent --show-error --fail --retry 12 \
-            --retry-all-errors --retry-delay 5 --retry-max-time 90 --max-time 10 \
-            --output /dev/null --write-out '%{http_code}' \
-            https://fastockflow.in/login)
-          if [[ "$status" != 200 ]]; then
-            echo "Public login returned HTTP $status"
-            exit 1
-          fi

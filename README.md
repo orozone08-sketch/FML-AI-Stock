@@ -57,8 +57,10 @@ docker compose up -d --build
 ```
 
 Pushes to `main` trigger the VM deployment workflow. The SSH deploy key runs
-`/usr/local/bin/deploy-fml-ai-stock`, which syncs `main` and rebuilds the web
-container. GitHub Actions then checks the public `/login` route.
+`/usr/local/bin/deploy-fml-ai-stock`, which fast-forwards `main`, rebuilds the
+web container and waits for its `/login` health check. The workflow fails if
+the origin does not become healthy. Check the public URL separately from the
+GitHub runner, which can receive HTTP 403 from the public edge.
 Cloudflare Worker deployments use a separate branch.
 
 To deploy manually on the production VM:
@@ -86,4 +88,5 @@ docker compose -p fml-ai-stock logs --tail=100 web
 - On 2026-12-04, the origin was down because customer seeding matched only
   by code. A customer already existed under a different code with the same
   normalized name, so MySQL rejected the insert during startup. Seeding now
-  preserves matching existing customers, and deployment checks the login page.
+  preserves matching existing customers, and deployment waits for the origin
+  login page.
