@@ -9,11 +9,12 @@ permissions: {}
 
 concurrency:
   group: fml-ai-stock-production-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Trigger server deployment
@@ -35,6 +36,20 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
           ssh -i ~/.ssh/deploy_key \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$SERVER_USER@$SERVER_HOST"
+
+      - name: Verify public login
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --fail --retry 12 \
+            --retry-all-errors --retry-delay 5 --retry-max-time 90 --max-time 10 \
+            --output /dev/null --write-out '%{http_code}' \
+            https://fastockflow.in/login)
+          if [[ "$status" != 200 ]]; then
+            echo "Public login returned HTTP $status"
+            exit 1
+          fi

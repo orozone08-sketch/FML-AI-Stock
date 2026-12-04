@@ -10,6 +10,7 @@ from app.models import (
     StockBook,
     Supplier,
     User,
+    normalize_customer_name,
 )
 from app.services.audit import audit
 
@@ -150,28 +151,24 @@ def seed_customers():
         "Ace cad cam (Shivam Chavan)",
         "Crown 3d (Rajan)",
     ]
-    for index, name in enumerate(cash, start=1):
-        get_or_create(
-            Customer,
-            code=f"CASH{index:03d}",
-            defaults={
-                "name": name,
-                "customer_type": "CASH",
-                "default_credit_days": 0,
-                "active": True,
-            },
-        )
-    for index, name in enumerate(bill, start=1):
-        get_or_create(
-            Customer,
-            code=f"BILL{index:03d}",
-            defaults={
-                "name": name,
-                "customer_type": "CASH_AND_BILL",
-                "default_credit_days": 30,
-                "active": True,
-            },
-        )
+    for names, prefix, customer_type, credit_days in (
+        (cash, "CASH", "CASH", 0),
+        (bill, "BILL", "CASH_AND_BILL", 30),
+    ):
+        for index, name in enumerate(names, start=1):
+            # A live customer may already have this name under a different code.
+            if Customer.query.filter_by(name_key=normalize_customer_name(name)).first():
+                continue
+            get_or_create(
+                Customer,
+                code=f"{prefix}{index:03d}",
+                defaults={
+                    "name": name,
+                    "customer_type": customer_type,
+                    "default_credit_days": credit_days,
+                    "active": True,
+                },
+            )
 
 
 def seed_payment_modes():

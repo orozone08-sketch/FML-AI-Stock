@@ -49,28 +49,33 @@ sudo usermod -aG docker "$USER"
 Log out and back in after `usermod`, then:
 
 ```bash
-git clone https://github.com/parasbagwe1-afk/FML-AI-Stock.git
+git clone https://github.com/orozone08-sketch/FML-AI-Stock.git
 cd FML-AI-Stock
 cp .env.example .env
 nano .env
 docker compose up -d --build
 ```
 
-For later updates after pushing from your laptop:
+Pushes to `main` trigger the VM deployment workflow. The SSH deploy key runs
+`/usr/local/bin/deploy-fml-ai-stock`, which syncs `main` and rebuilds the web
+container. GitHub Actions then checks the public `/login` route.
+Cloudflare Worker deployments use a separate branch.
+
+To deploy manually on the production VM:
 
 ```bash
-cd FML-AI-Stock
-git pull --ff-only
-docker compose up -d --build --force-recreate
-docker compose logs -f web
+cd /opt/FML-AI-Stock
+git pull --ff-only origin main
+docker compose -p fml-ai-stock up -d --build --wait --wait-timeout 90 web
+curl --fail http://127.0.0.1:8000/login -o /dev/null
+curl --fail https://fastockflow.in/login -o /dev/null
 ```
 
-If the server still shows an old import error after pulling, force a clean image rebuild once:
+If the public site returns 502, check the origin and the web container first:
 
 ```bash
-docker compose down
-docker compose build --no-cache web
-docker compose up -d
+docker compose -p fml-ai-stock ps -a
+docker compose -p fml-ai-stock logs --tail=100 web
 ```
 
 ## Notes
@@ -78,3 +83,7 @@ docker compose up -d
 - MySQL is the production target.
 - SQLite is supported for tests and quick local smoke checks.
 - Stock is never edited directly. Opening stock, purchase, sale, and transfer documents create FIFO layers and ledger entries.
+- On 2026-12-04, the origin was down because customer seeding matched only
+  by code. A customer already existed under a different code with the same
+  normalized name, so MySQL rejected the insert during startup. Seeding now
+  preserves matching existing customers, and deployment checks the login page.

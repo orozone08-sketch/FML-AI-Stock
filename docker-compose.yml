@@ -6,6 +6,12 @@ services:
       - .env
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8000/login', timeout=5).status == 200"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 15s
     volumes:
       - uploads:/app/uploads
     networks:
